@@ -23,20 +23,26 @@ rtl/
   synchronizers.sv   sync_r2w / sync_w2r: 2-flop CDC synchronizers
 verif/
   async_fifo_tb.sv   self-checking testbench (scoreboard, SVA, coverage)
-  testplan.md        test plan and coverage goals
+  dpi/               DPI-C golden model, checker, and testbench
+  classes/           class-based testbench (interfaces, transaction, monitor, scoreboard)
+  common/            bug-injectable DUT variant shared by dpi/ and classes/
 DESIGN.md            design spec with citations
+VERIFICATION_PLAN.md architecture, methodology, and checking plan
+TESTPLAN.md          detailed test-case list
 Makefile             VCS/Verdi build and simulation targets
 ```
 
 ## Verification
 
-The testbench (`verif/async_fifo_tb.sv`) checks correctness three ways:
+This design is checked three independent ways, each a separate testbench built on the same design and largely the same stimulus:
 
-- **Scoreboard**: a reference queue tracks every write and checks it against the corresponding read, across independent, unrelated `wclk`/`rclk` frequencies.
-- **SVA assertions**: reset behavior, `wfull`/`rempty` mutual exclusion, pointer stall-on-full/empty, and threshold-correct `almost_full`/`almost_empty`.
-- **Functional coverage**: fill-level bins, full/empty transitions, concurrent read/write crossing, and clock frequency ratio combinations.
+- **Scoreboard, SVA, coverage** (`verif/async_fifo_tb.sv`): a reference queue tracks every write and checks it against the corresponding read; SVA covers reset behavior, `wfull`/`rempty` mutual exclusion, pointer stall-on-full/empty, and threshold-correct `almost_full`/`almost_empty`; covergroups track fill-level bins, full/empty transitions, concurrent read/write crossing, and clock ratio combinations.
+- **DPI-C golden model** (`verif/dpi/`): a C reference model is called from SystemVerilog on every write/read pin toggle and compared against the DUT, independent of the SV scoreboard above.
+- **Class-based scoreboard** (`verif/classes/`): write-side and read-side interfaces, a transaction class, a monitor per clock domain posting to a mailbox, and a scoreboard class pulling from it and checking against a reference queue.
 
-See `verif/testplan.md` for the full test plan.
+The DPI and class-based testbenches both run against `verif/common/async_fifo_bug.sv`, a drop-in DUT variant with a plusarg-gated dropped-write bug (`+inject_bug +drop_every=N`), used to demonstrate that each checker actually catches a real fault and isn't just passing by construction. See `make dpi_clean` / `make dpi_bug` / `make class_clean` / `make class_bug`.
+
+See [`VERIFICATION_PLAN.md`](VERIFICATION_PLAN.md) for the testbench architecture, methodology, and checking plan, and [`TESTPLAN.md`](TESTPLAN.md) for the detailed test-case list.
 
 ## References
 
